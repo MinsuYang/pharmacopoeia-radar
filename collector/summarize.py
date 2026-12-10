@@ -13,11 +13,12 @@ SYSTEM = """당신은 제약회사 품질관리(QC) 실무자에게 공정서 �
 - title: 무엇에 관한 공지인지 드러나는 짧은 한국어 제목. 고시나 공고 번호가 있으면 넣습니다.
 - sum: 한국어 2~4문장. 무엇이 바뀌는지, 언제 시행되는지(행정예고면 의견 제출 기한), QC 실무자가 무엇을 확인해야 하는지 씁니다. 원문 문장을 길게 옮기지 않습니다.
 - items: 규격이나 시험방법이 실제로 바뀌는 개별 품목(의약품각조, 제제)만 넣습니다. 원문에 나열된 품목은 빠뜨리지 않습니다. 해당 품목이 없으면 빈 배열입니다.
-  - name_ko: 원문에 적힌 국문 품목명을 글자 그대로 씁니다. 여러 품목을 한 칸에 묶지 않습니다.
+  - name_ko: 원문에 적힌 국문 품목명을 글자 그대로 씁니다. 끝에 붙은 제형(정, 캡슐, 과립, 엑스 등)까지 빠뜨리지 않습니다. 여러 품목을 한 칸에 묶지 않습니다.
   - name_en: 원문에 영문명이 함께 적혀 있을 때만 그대로 씁니다. 없으면 null이며 직접 번역하지 않습니다.
   - change: 바뀌는 항목을 짧게 씁니다. 예: 정량법, 순도시험, 확인시험 신설
-- gen: 여러 품목에 걸리는 일반시험법, 통칙, 제제총칙의 변경입니다. name은 원문 표기 그대로, change는 짧게 씁니다. 없으면 빈 배열입니다.
+- gen: 여러 품목에 걸리는 일반시험법, 통칙, 제제총칙의 변경입니다. name은 "별표 6" 같은 번호 없이 시험법이나 총칙의 이름만 원문 표기 그대로, change는 짧게 씁니다. 없으면 빈 배열입니다.
 - eff: 원문에 시행일이 연월일로 적혀 있으면 YYYY-MM-DD, 아니면 null입니다. 행정예고는 항상 null입니다.
+- 품목이나 시험법의 개수는 직접 세지 않습니다. 원문에 "10품목"처럼 적혀 있을 때만 그 수를 씁니다.
 - 원문에 없는 날짜, 품목, 수치를 만들지 않습니다. 모르면 쓰지 않거나 null로 둡니다."""
 
 _STR = {"type": "string"}
@@ -70,9 +71,10 @@ def validate(raw, source, known_dates=()):
         raise Invalid("제목이나 요약의 길이 또는 언어가 맞지 않습니다")
 
     allowed = _numbers(source).union(*(_numbers(k.replace("-", " ")) for k in known_dates if k))
-    # '10개 품목'처럼 세어서 쓴 수는 원문에 없을 수 있으므로 검사에서 뺀다
-    body = re.sub(r"\d+\s*(?:개|건|종|가지|품목)(?!월)", "", f"{title}\n{summary}")
-    made_up = _numbers(body) - allowed
+    made_up = _numbers(f"{title}\n{summary}") - allowed
+    # 개수는 AI가 잘못 세기 쉬우므로, 원문에도 개수로 적힌 수만 인정한다
+    count = r"(\d+)\s*(?:개(?!월)|건|종|가지|품목)"
+    made_up |= set(re.findall(count, summary)) - set(re.findall(count, source))
     if made_up:
         raise Invalid(f"원문에 없는 수치: {', '.join(sorted(made_up))}")
 
@@ -85,6 +87,7 @@ def validate(raw, source, known_dates=()):
         items.append([en if _flat(en) and _flat(en) in flat else "", ko, change])
     gen = []
     for name, change in gens:
+        name = re.sub(r"^별표\s*\d+\s*(?:의\s*)?(?:일반시험법\s+(?:중\s+)?)?", "", name)
         if not _flat(name) or _flat(name) not in flat:
             dropped.append(name)
             continue
@@ -124,8 +127,12 @@ def _ask(client, model, prompt, cfg):
     return r.output_text or ""
 
 
-def summarize(entry, source, cfg, known_dates=(), client=None):
-    """설정에 적힌 모델을 차례로 써서 검증을 통과한 첫 요약을 돌려준다."""
+def summarize(entry, source, cfg, known_dates=(), client=None, down=None):
+    """설정에 적힌 모델을 차례로 써서 검증을 통과한 첫 요약을 돌려준다.
+
+    down: 이번 실행에서 쓸 수 없던 모델과 그 이유. 다음 공지에서는 기다리지 않고 건너뛴다.
+    """
+    down = {} if down is None else down
     prompt = (
         f"공정서: {entry['ph']}\n구분: {entry['kind']}\n게시일: {entry['posted']}\n"
         f"시행일(부칙에서 계산한 값): {next((d for d in known_dates if d), None) or '확인되지 않음'}\n\n"
@@ -134,6 +141,9 @@ def summarize(entry, source, cfg, known_dates=(), client=None):
     client = client or genai.Client()
     invalid = unavailable = None
     for model in cfg["summary_models"]:
+        if model in down:
+            unavailable = down[model]
+            continue
         try:
             raw = _ask(client, model, prompt, cfg)
             return validate(raw, f"{entry['title']}\n{source}", (entry["posted"], *known_dates))
@@ -141,5 +151,5 @@ def summarize(entry, source, cfg, known_dates=(), client=None):
             print(f"  {model} 검증 실패: {e}")
             invalid = e
         except Unavailable as e:
-            unavailable = e
+            unavailable = down[model] = e
     raise invalid or unavailable

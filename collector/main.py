@@ -47,7 +47,7 @@ def build(entry, now, cfg, api):
     if error or api["error"]:
         return n, "pending", error
     try:
-        s = ai.summarize(entry, text, cfg, known_dates=(eff, issued.isoformat()) if eff else (None, issued.isoformat()))
+        s = ai.summarize(entry, text, cfg, known_dates=(eff, issued.isoformat()) if eff else (None, issued.isoformat()), down=api["down"])
     except ai.Unavailable as e:
         api["error"] = str(e)
         return n, "pending", None
@@ -65,7 +65,7 @@ def run(data=ROOT / "data", cfg=None):
     now = dt.datetime.now(kp.KST).isoformat(timespec="seconds")
     notices = {n["id"]: n for n in load(data / "notices.json")}
     seen, status = load(data / "seen.json"), load(data / "status.json")
-    api = {"error": None if os.environ.get("GEMINI_API_KEY") else "API 키가 등록되지 않았습니다"}
+    api = {"error": None if os.environ.get("GEMINI_API_KEY") else "API 키가 등록되지 않았습니다", "down": {}}
     failed = False
 
     for s in status["sources"]:

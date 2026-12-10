@@ -84,8 +84,10 @@ def test_validate_drops_ungrounded_names_and_rejects_made_up_numbers():
     assert d["items"] == [["", "가나다정", "정량법"]] and d["gen"] == ["엔도톡신시험법 (제3법 신설)"]
     assert d["eff"] == "2026-12-08"
     assert summarize.validate(answer(eff="2027-03-01"), src)["eff"] is None
-    assert summarize.validate(answer(sum="모두 12개 품목이 바뀝니다."), src)
-    for bad in (answer(sum="2027년 5월 1일에 시행됩니다."), answer(sum="한도가 0.35%로 바뀝니다."), "{}", "not json", answer(items="x")):
+    assert summarize.validate(answer(sum="모두 10개 품목이 바뀝니다."), src + "\n내소산 등 10품목의 정량법")
+    gen = summarize.validate(answer(gen=[{"name": "별표 6 일반시험법 엔도톡신시험법", "change": ""}]), src)["gen"]
+    assert gen == ["엔도톡신시험법"]
+    for bad in (answer(sum="모두 81개 품목이 바뀝니다."), answer(sum="2027년 5월 1일에 시행됩니다."), answer(sum="한도가 0.35%로 바뀝니다."), "{}", "not json", answer(items="x")):
         with pytest.raises(summarize.Invalid):
             summarize.validate(bad, src)
 

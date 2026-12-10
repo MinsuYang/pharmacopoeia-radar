@@ -1,5 +1,5 @@
 {
-  "summary_models": ["gemini-4-hydrogen", "gemini-3.5-flash-lite"],
+  "summary_models": ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"],
   "summary_thinking": "medium",
   "summary_max_tries": 3,
   "source_max_chars": 150000
