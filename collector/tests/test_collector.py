@@ -115,7 +115,7 @@ def fake_api(monkeypatch, replies):
             e.status_code = reply
             raise e
         return types.SimpleNamespace(status="completed", output_text=reply, usage=None)
-    monkeypatch.setattr(summarize.genai, "Client", lambda: types.SimpleNamespace(interactions=types.SimpleNamespace(create=create)))
+    monkeypatch.setattr(summarize.genai, "Client", lambda **_: types.SimpleNamespace(interactions=types.SimpleNamespace(create=create)))
     return calls
 
 

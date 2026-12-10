@@ -113,7 +113,7 @@ def _ask(client, model, prompt, cfg):
             generation_config={"thinking_level": cfg["summary_thinking"], "max_output_tokens": 32000},
             response_format={"type": "text", "mime_type": "application/json", "schema": SCHEMA},
             store=False,
-            timeout=300,
+            timeout=150,
         )
     except APIError as e:
         # 자세한 내용은 실행 기록에만 남기고, 화면에는 짧은 이유만 보인다
@@ -138,7 +138,8 @@ def summarize(entry, source, cfg, known_dates=(), client=None, down=None):
         f"시행일(부칙에서 계산한 값): {next((d for d in known_dates if d), None) or '확인되지 않음'}\n\n"
         f"<공지>\n제목: {entry['title']}\n\n{source}\n</공지>\n\n위 공지를 작성 규칙에 따라 정리해 주세요."
     )
-    client = client or genai.Client()
+    # SDK 기본값은 붐빌 때 한 요청에 수십 분을 쓸 수 있어, 두 번만 시도하고 다음 모델로 넘어간다
+    client = client or genai.Client(http_options={"retry_options": {"attempts": 2}})
     invalid = unavailable = None
     for model in cfg["summary_models"]:
         if model in down:
