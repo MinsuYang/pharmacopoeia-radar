@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      url: ${{ steps.pages.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       # 수집 직후 호출될 때도 방금 커밋된 데이터를 쓰도록 항상 main을 받는다
       - uses: actions/checkout@v7
@@ -37,5 +37,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+      # 방금 올린 파일이 조회에 늦게 잡혀 실패하는 일이 있어, 실패하면 기다렸다 한 번 더 한다
       - id: pages
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.pages.outcome == 'failure'
+        run: sleep 30
+      - id: retry
+        if: steps.pages.outcome == 'failure'
         uses: actions/deploy-pages@v5
