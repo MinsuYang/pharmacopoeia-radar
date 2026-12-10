@@ -15,6 +15,11 @@ USP, EP, BP, KP, JP의 공개 개정 공지를 한국어로 요약해 모으고,
 | `site/` | 화면과 품목 양식 |
 | `data/notices.json` | 화면이 읽는 소식 |
 | `data/status.json` | 출처별 마지막 수집 시각과 오류 |
+| `data/seen.json` | 이미 처리한 공지와 본문 해시 |
+| `collector/` | 파이썬 수집기 |
+| `collector/config.json` | 요약 모델 등 설정값 |
+
+KP는 매일 06:17(한국시간)쯤 GitHub Actions가 식약처 RSS에서 모읍니다. 나머지 공정서는 아직 손으로 정리한 내용입니다.
 
 ## 내 컴퓨터에서 보기
 
@@ -22,6 +27,16 @@ USP, EP, BP, KP, JP의 공개 개정 공지를 한국어로 요약해 모으고,
 cp -r site _site && cp -r data _site/data
 python -m http.server -d _site
 ```
+
+## 수집기 실행
+
+```bash
+pip install -r collector/requirements.txt pytest
+python -m pytest collector
+python -m collector.main   # ANTHROPIC_API_KEY 환경변수가 있어야 요약까지 됩니다
+```
+
+요약 모델은 `collector/config.json`의 `summary_model`에서 바꿉니다.
 
 ## 사용한 라이브러리
 
