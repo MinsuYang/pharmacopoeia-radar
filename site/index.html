@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- connect-src 'self': 이 페이지의 스크립트가 다른 서버로 데이터를 보내지 못하게 브라우저가 막는다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>공정서 개정 레이더</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b1f4b%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%277%27 fill=%27none%27 stroke=%27%23ff5c93%27 stroke-width=%274%27/%3E%3C/svg%3E">
+<meta name="description" content="USP, EP, BP, KP, JP 공정서의 공개 개정 공지를 한국어로 요약해 모으고, 품목 엑셀을 브라우저 안에서 대조합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" media="print" onload="this.media='all'">
+<style>
+/* VOICE work: 품질팀이 매주 여는 점검 화면
+   IDEA 약전 추록 앞머리의 개정 목록(Contents of Supplement)과 변경 표시
+   PICTURE 공정서 5개 레인 위에 공지일에서 시행일까지 이어지는 막대, 오늘 선, 내 품목 해당은 마젠타
+   COLOUR 흰 바탕, 옥스퍼드 블루 #0b1f4b 띠, 잉크, 마젠타 #e0115f 강조
+   TYPE Red Hat Display + Red Hat Text, 한글은 Noto Sans KR
+   LAYOUT 노트북: 파란 띠에 제목과 수치, 아래 전폭 시간축, 그 아래 업로드와 결과, 소식 목록. 휴대폰: 같은 순서로 세로 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#13182b,#e8ecf6);--soft:light-dark(#5b6378,#a3acc2);--line:light-dark(#dfe3ec,#1f2a4a);--panel:light-dark(#f4f6fa,#0d1838);--band:#0b1f4b;--acc:#e0115f;--accs:light-dark(#fde7ef,#3a0f24);--weak:light-dark(#a35a00,#f0a540);--weaks:light-dark(#fff1dc,#33240c);--chk:light-dark(#2f5fb3,#8fb0f0);--chks:light-dark(#e6eefb,#132449)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display","Noto Sans KR",sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{background:var(--band);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,52px))}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end}
+.top h1{font-size:clamp(32px,4.4vw,52px);font-weight:800}
+.lede{margin:12px 0 0;font-size:17px;color:#c9d3ee;max-width:60ch}
+.lede b{color:#fff}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.num{border-top:1px solid #3a4f86;padding-top:10px}
+.num b{display:block;font:800 clamp(30px,3.6vw,44px)/1 "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums}
+.num span{font-size:13px;color:#c9d3ee}
+.num.hot b{color:#ff5c93}
+.figwrap{border:1px solid var(--line);border-radius:10px;padding:16px 16px 8px;background:var(--bg)}
+.fighead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;align-items:baseline;margin-bottom:6px}
+.fighead h2{font-size:22px}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft)}
+.key i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.fig{position:relative;height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Red Hat Text","Noto Sans KR",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.grid2{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.panel h2{font-size:20px;margin-bottom:8px}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;padding:20px 14px;text-align:center;cursor:pointer;background:var(--bg);transition:border-color .15s}
+.drop:hover,.drop.on{border-color:var(--acc)}
+.drop b{display:block;font-size:16px}
+.drop span{font-size:13px;color:var(--soft)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.note{font-size:13px;color:var(--soft);margin:10px 0 0}
+.state{margin-top:12px;font-size:14px;padding:10px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+.state.err{border-color:var(--acc);color:var(--acc)}
+.btn{font:600 14px "Red Hat Text","Noto Sans KR",sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn:focus-visible,.chip:focus-visible,.drop:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.cols{margin:12px 0 0;padding:0;list-style:none;font-size:13px}
+.cols li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:5px 0}
+.cols li span:last-child{color:var(--soft);text-align:right}
+.reshead{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.reshead h2{font-size:24px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--soft);font-size:13px;border-bottom:1px solid var(--ink);padding:8px 8px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+td.nw,th.nw{white-space:nowrap}
+.tag{display:inline-block;font:600 12px/1 "Red Hat Text",sans-serif;padding:4px 7px;border-radius:5px;border:1px solid var(--line);white-space:nowrap}
+.t-direct{background:var(--accs);color:var(--acc);border-color:transparent}
+.t-weak{background:var(--weaks);color:var(--weak);border-color:transparent}
+.t-all{background:var(--chks);color:var(--chk);border-color:transparent}
+.empty{padding:22px;text-align:center;color:var(--soft);border:1px dashed var(--line);border-radius:10px}
+.genbox{margin-top:16px;border-left:3px solid var(--chk);padding:4px 0 4px 14px}
+.genbox h3{font-size:16px;margin-bottom:6px}
+.genbox ul{margin:0;padding-left:18px;font-size:14px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.chip{font:600 14px "Red Hat Text","Noto Sans KR",sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.mine[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.card.hit{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--soft)}
+.ph{font:800 13px "Red Hat Display",sans-serif;color:var(--ink)}
+.card h3{font-size:18px}
+.card p{margin:0;font-size:15px}
+.items{display:flex;flex-wrap:wrap;gap:5px}
+.it{font-size:12.5px;padding:3px 7px;border-radius:5px;background:var(--panel);border:1px solid var(--line)}
+.it.m{background:var(--accs);color:var(--acc);border-color:transparent;font-weight:600}
+.it.w{background:var(--weaks);color:var(--weak);border-color:transparent;font-weight:600}
+.card .src{margin-top:auto;font-size:14px;font-weight:600}
+.est{color:var(--weak);font-weight:600}
+details{font-size:14px}
+summary{cursor:pointer;color:var(--soft)}
+.foot{font-size:13px;color:var(--soft);border-top:1px solid var(--line)}
+.foot p{margin:0 0 6px;max-width:90ch}
+@media(max-width:900px){.top .wrap{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.feed{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--soft);font-size:12px;flex:none}.stack td>*{text-align:right}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.btn.dl{display:inline-flex;align-items:center;text-decoration:none;margin-bottom:12px}
+.ai{font-size:12.5px;color:var(--soft);margin:0!important}
+.bad{color:var(--acc);font-weight:600}
+#srcs{margin-top:8px}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <div>
+      <h1>공정서 개정 레이더</h1>
+      <p class="lede" id="lede">USP, EP, BP, KP, JP의 공개 공지를 한국어로 모았습니다. 품목 엑셀을 올리면 내 품목에 걸리는 개정만 골라 보여줍니다.</p>
+    </div>
+    <div class="nums">
+      <div class="num"><b id="nAll">0</b><span>수집한 소식</span></div>
+      <div class="num"><b id="nSoon">0</b><span>시행 전 개정</span></div>
+      <div class="num hot"><b id="nHit">0</b><span>내 품목 해당 건</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="band" style="padding-bottom:8px">
+  <div class="wrap figwrap">
+    <div class="fighead">
+      <h2 id="figTitle">공지일에서 시행일까지</h2>
+      <div class="key"><span><i style="border:2px solid var(--soft);border-radius:50%"></i>공지</span><span><i style="background:var(--soft);transform:rotate(45deg)"></i>시행</span><span><i style="background:var(--acc)"></i>내 품목 해당</span><span><i style="border-left:2px solid var(--acc)"></i>오늘</span></div>
+    </div>
+    <div class="fig" id="fig"><svg id="svg" role="img" aria-label="공정서별 개정 공지일과 시행일 시간축"></svg></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap grid2">
+    <div class="panel">
+      <h2>내 품목 올리기</h2>
+      <a class="btn dl" href="template.xlsx" download="공정서_품목_템플릿.xlsx">템플릿 다운로드</a>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".xlsx,.xls,.csv">
+        <b>엑셀 파일을 끌어 놓거나 눌러서 선택</b>
+        <span>공정서_품목_템플릿.xlsx 양식</span>
+      </label>
+      <p class="note">파일은 이 브라우저 안에서만 읽습니다. 어떤 서버로도 보내지 않습니다.</p>
+      <div class="state" id="state"></div>
+      <button class="btn" id="reset" style="margin-top:10px" hidden>예시 품목으로 되돌리기</button>
+      <details style="margin-top:14px">
+        <summary>템플릿 열 구성</summary>
+        <ul class="cols">
+          <li><span>품목코드</span><span>결과 표에 그대로 표시</span></li>
+          <li><span>품목명(국문)</span><span>KP 소식 대조</span></li>
+          <li><span>영문명</span><span>USP, EP, BP, JP 대조 기준</span></li>
+          <li><span>USP EP BP KP JP</span><span>적용 공정서에 O</span></li>
+          <li><span>영문 이표기</span><span>Besylate, Besilate 같은 차이</span></li>
+        </ul>
+      </details>
+    </div>
+    <div>
+      <div class="reshead">
+        <h2 id="resTitle">내 품목에 걸린 개정</h2>
+        <div class="key"><span class="tag t-direct">직접</span> 이름 일치 <span class="tag t-weak">같은 성분</span> 염, 제형 차이 <span class="tag t-all">전체 점검</span> 목록 비공개 또는 전부개정</div>
+      </div>
+      <div id="res"></div>
+      <div class="genbox" id="gen"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <div class="reshead"><h2>공정서별 소식</h2><span class="note" style="margin:0" id="when"></span></div>
+    <div class="state err" id="warn" style="margin:0 0 14px" hidden></div>
+    <div class="filters" id="filters"></div>
+    <div class="feed" id="feed"></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <div class="reshead"><h2>출처별 수집 상태</h2></div>
+    <div id="srcs"></div>
+  </div>
+</section>
+
+<footer class="band foot">
+  <div class="wrap">
+    <p>요약은 AI 요약이며 판단은 원문 기준입니다. 대조 결과는 1차 선별용이며 적용 여부는 반드시 공정서 원문으로 판단합니다.</p>
+    <p>올린 품목 파일은 이 브라우저 안에서만 읽고 어떤 서버로도 보내지 않습니다.</p>
+    <p>KP는 매일 자동으로 모읍니다. USP, EP, BP, JP는 2026년 12월 10일에 공개 페이지에서 손으로 모은 것이며 자동 수집을 준비하고 있습니다. JP 품목의 영문명은 일본어 표제를 옮긴 것이고, BP 2027 날짜는 매년 같은 발행 주기에서 추정했습니다.</p>
+  </div>
+</footer>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script>
+{
+let N=[],STATUS=null;
+const SAMPLE=[
+['예시-01','암로디핀베실산염','Amlodipine Besylate',{USP:1,EP:1,KP:1,JP:1},'Amlodipine Besilate'],
+['예시-02','카르베딜롤','Carvedilol',{USP:1,EP:1},''],
+['예시-03','트리메토프림','Trimethoprim',{EP:1,BP:1},''],
+['예시-04','농글리세린','Glycerin',{USP:1,EP:1},'Glycerol'],
+['예시-05','리도카인','Lidocaine',{JP:1,KP:1},''],
+['예시-06','메트로니다졸정','Metronidazole Tablets',{JP:1},''],
+['예시-07','시타글립틴인산염수화물','Sitagliptin Phosphate',{USP:1,JP:1},''],
+['예시-08','다파글리플로진정','Dapagliflozin Tablets',{USP:1},''],
+['예시-09','세포티암헥세틸염산염정','Cefotiam Hexetil Hydrochloride Tablets',{KP:1},''],
+['예시-10','반코마이신염산염','Vancomycin Hydrochloride',{USP:1,EP:1},'']
+].map(r=>({code:r[0],ko:r[1],en:r[2],ph:r[3],alias:r[4]}));
+const PHS=['USP','EP','BP','KP','JP'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd=s=>{if(!s)return null;const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const now=new Date();const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+const fmt=s=>{const d=pd(s);return d?`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`:''};
+const dday=s=>Math.round((pd(s)-today)/864e5);
+const SYN=[[/besylate/g,'besilate'],[/mesylate/g,'mesilate'],[/tosylate/g,'tosilate'],[/sulphate/g,'sulfate'],[/\bhcl\b/g,'hydrochloride'],[/glycerin\b/g,'glycerol'],[/\bod tablets/g,'orally disintegrating tablets']];
+const base=s=>{let t=String(s||'').normalize('NFKC').toLowerCase();SYN.forEach(([a,b])=>t=t.replace(a,b));return t};
+const norm=s=>base(s).replace(/\(.*?\)/g,'').replace(/[^a-z0-9가-힣]/g,'');
+const DROP=new Set('tablets tablet capsules capsule injection for oral suspension solution orally disintegrating extended-release delayed-release granules cream ointment compounded hydrate monohydrate dihydrate trihydrate sesquihydrate hemihydrate anhydrous hydrochloride phosphate sodium potassium calcium besilate maleate sulfate mesilate succinate citrate acetate fumarate bromide chloride tartrate and b'.split(' '));
+const stem=s=>base(s).replace(/\(.*?\)/g,' ').split(/[^a-z0-9-]+/).filter(w=>w&&!DROP.has(w)).join('');
+let items=SAMPLE,src='sample',fname='',fPh='ALL',mineOnly=false,hits=[];
+
+function match(){
+  hits=[];
+  items.forEach(it=>{
+    const flags=PHS.filter(p=>it.ph[p]);const any=flags.length===0;
+    const names=[it.en,...String(it.alias||'').split(/[,;\n]/)].map(x=>x.trim()).filter(Boolean);
+    const nn=new Set(names.map(norm)),ss=new Set(names.map(stem).filter(x=>x.length>=4)),nk=norm(it.ko);
+    N.forEach(n=>{
+      if(!any&&!it.ph[n.ph])return;
+      let best=null;
+      n.items.forEach(m=>{
+        const e=norm(m[0]),k=m[1]?norm(m[1]):'';
+        let t=null;
+        if((e&&nn.has(e))||(k&&nk&&k===nk))t='direct';else if(ss.has(stem(m[0])))t='weak';
+        if(t&&(!best||(t==='direct'&&best.t!=='direct')))best={t,m};
+      });
+      if(best)hits.push({it,n,t:best.t,m:best.m});
+      else if(n.all&&it.ph[n.ph])hits.push({it,n,t:'all',m:null});
+    });
+  });
+  const ord={direct:0,weak:1,all:2};
+  hits.sort((a,b)=>ord[a.t]-ord[b.t]||((pd(a.n.eff)||pd(a.n.posted))-(pd(b.n.eff)||pd(b.n.posted))));
+}
+const hitIds=()=>new Set(hits.filter(h=>h.t!=='all').map(h=>h.n.id));
+
+function renderTop(){
+  const soon=N.filter(n=>n.eff&&pd(n.eff)>today);
+  const hs=hitIds();const allIds=new Set(hits.map(h=>h.n.id));
+  const soonHit=soon.filter(n=>allIds.has(n.id)).length;
+  $('nAll').textContent=N.length;$('nSoon').textContent=soon.length;$('nHit').textContent=hits.filter(h=>h.t!=='all').length;
+  const nd=hits.filter(h=>h.t==='direct').length;
+  $('lede').innerHTML=`시행 전 개정 <b>${soon.length}건</b> 중 <b>${soonHit}건</b>이 ${src==='sample'?'예시 품목':'올린 품목'}에 걸립니다. 이름이 그대로 일치하는 개정은 <b>${nd}건</b>입니다.`;
+  soon.sort((a,b)=>pd(a.eff)-pd(b.eff));
+  $('figTitle').innerHTML=soon.length?`가장 가까운 시행 <span style="white-space:nowrap">${esc(soon[0].short)} D-${dday(soon[0].eff)}</span>`:'공지일에서 시행일까지';
+}
+
+function renderState(){
+  const s=$('state');s.classList.remove('err');
+  s.innerHTML=src==='sample'?`<b>예시 품목 ${items.length}개</b>로 대조 중입니다. 내 파일을 올리면 바뀝니다.`:`<b>${esc(fname)}</b> 품목 ${items.length}개를 대조했습니다.`;
+  $('reset').hidden=src==='sample';
+}
+
+function renderRes(){
+  const r=$('res');
+  $('resTitle').textContent=`${src==='sample'?'예시 품목':'내 품목'}에 걸린 개정 ${hits.length}건`;
+  if(!hits.length){r.innerHTML='<div class="empty">걸리는 개정이 없습니다. 영문명이 공정서 표제와 같은지, 공정서 칸에 O가 있는지 확인해 주세요.</div>'}
+  else{
+    const lab={direct:'직접',weak:'같은 성분',all:'전체 점검'};
+    r.innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th class="nw">구분</th><th>품목</th><th>공정서 소식</th><th>바뀌는 부분</th><th class="nw">시행</th></tr></thead><tbody>${hits.map(h=>`<tr><td data-l="구분"><span class="tag t-${h.t}">${lab[h.t]}</span></td><td data-l="품목"><span><b>${esc(h.it.en||h.it.ko)}</b><br><span class="note" style="margin:0">${esc(h.it.code)} ${esc(h.it.ko)}</span></span></td><td data-l="소식"><span><span class="ph">${h.n.ph}</span> <a href="${esc(h.n.url)}" target="_blank" rel="noopener">${esc(h.n.title)}</a></span></td><td data-l="변경">${esc(h.m?(h.m[2]||(h.t==='weak'?'관련 품목: '+(h.m[0]||h.m[1]):'원문 확인')):h.n.all)}</td><td data-l="시행" class="nw">${h.n.eff?`<span class="${h.n.est?'est':''}">${fmt(h.n.eff)}</span>`:'미정'}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  const used=new Set(items.flatMap(it=>{const f=PHS.filter(p=>it.ph[p]);return f.length?f:PHS}));
+  const g=N.filter(n=>n.gen&&used.has(n.ph));
+  $('gen').innerHTML=g.length?`<h3>일반시험법과 총칙 변경</h3><p class="note" style="margin:0 0 6px">여러 품목에 한꺼번에 걸리므로 따로 모았습니다. 이 시험법을 쓰는 품목을 확인하세요.</p><ul>${g.flatMap(n=>n.gen.map(x=>`<li><span class="ph">${n.ph}</span> ${esc(x)}</li>`)).join('')}</ul>`:'';
+}
+
+function renderFilters(){
+  const f=$('filters');
+  f.innerHTML=['ALL',...PHS].map(p=>`<button class="chip" data-p="${p}" aria-pressed="${fPh===p}">${p==='ALL'?'전체':p} <span style="opacity:.6">${p==='ALL'?N.length:N.filter(n=>n.ph===p).length}</span></button>`).join('')+`<button class="chip mine" id="mine" aria-pressed="${mineOnly}">내 품목 관련만</button>`;
+  f.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{fPh=b.dataset.p;renderFilters();renderFeed()});
+  $('mine').onclick=()=>{mineOnly=!mineOnly;renderFilters();renderFeed()};
+}
+
+function renderFeed(){
+  const byN={};hits.forEach(h=>{(byN[h.n.id]=byN[h.n.id]||[]).push(h)});
+  const list=N.filter(n=>(fPh==='ALL'||n.ph===fPh)&&(!mineOnly||byN[n.id])).sort((a,b)=>pd(b.posted)-pd(a.posted));
+  $('feed').innerHTML=list.length?list.map(n=>{
+    const mk=m=>m[0]+'|'+m[1];const hs=byN[n.id]||[];const d=new Set(hs.filter(h=>h.t==='direct').map(h=>mk(h.m))),w=new Set(hs.filter(h=>h.t==='weak').map(h=>mk(h.m)));
+    const hit=hs.some(h=>h.t!=='all');
+    const its=n.items.length?`<div class="items">${n.items.slice(0,40).map(m=>`<span class="it ${d.has(mk(m))?'m':w.has(mk(m))?'w':''}" title="${esc(m[2]||'')}">${esc(m[1]||m[0])}</span>`).join('')}</div>`:'';
+    const gen=n.gen?`<details><summary>일반시험법, 총칙 변경 ${n.gen.length}건</summary><ul style="margin:6px 0 0;padding-left:18px">${n.gen.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:'';
+    const allNote=n.all&&hs.some(h=>h.t==='all')?`<p class="note" style="margin:0"><span class="tag t-all">전체 점검</span> ${esc(n.all)} (${hs.filter(h=>h.t==='all').length}개 품목)</p>`:'';
+    const eff=n.eff?`<span>시행 <b class="${n.est?'est':''}" style="color:var(--ink)">${fmt(n.eff)}</b>${pd(n.eff)>today?` D-${dday(n.eff)}`:' 시행 중'}</span>`:'';
+    return `<article class="card ${hit?'hit':''}"><div class="meta"><span class="ph">${n.ph}</span><span class="tag">${esc(n.kind)}</span><span>${esc(n.postedNote||fmt(n.posted))}</span>${eff}</div><h3>${esc(n.title)}</h3>${n.sum?`<p>${esc(n.sum)}</p><p class="ai">AI 요약이며 판단은 원문 기준${n.partial?'. 첨부 일부는 분량이 많아 요약에 넣지 못했습니다':''}</p>`:'<p class="ai">아직 요약이 없습니다. 원문에서 내용을 확인해 주세요.</p>'}${its}${gen}${allNote}<a class="src" href="${esc(n.url)}" target="_blank" rel="noopener">원문 보기</a></article>`;
+  }).join(''):'<div class="empty">조건에 맞는 소식이 없습니다.</div>';
+}
+
+const dt=s=>{const d=new Date(s);return s&&!isNaN(d)?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(d):''};
+function renderStatus(){
+  const ss=STATUS?.sources||[],auto=ss.filter(s=>s.mode==='auto');
+  // 실패 기록이 없어도 이틀 넘게 성공하지 못했으면 수집이 멈춘 것으로 본다
+  const stale=s=>s.last_attempt&&(!s.last_success||Date.now()-new Date(s.last_success)>48*36e5);
+  const msg=[];
+  if(!STATUS)msg.push('수집 상태 파일을 읽지 못했습니다. 소식이 최신이 아닐 수 있습니다.');
+  auto.forEach(s=>{if(s.error)msg.push(`${s.ph} ${s.name} 수집 실패: ${s.error}`);else if(stale(s))msg.push(`${s.ph} ${s.name}: 이틀 넘게 수집되지 않았습니다.`)});
+  if(STATUS?.summary?.error)msg.push(`요약 작성 실패: ${STATUS.summary.error}`);
+  $('warn').hidden=!msg.length;$('warn').innerHTML=msg.map(esc).join('<br>');
+  const ok=auto.map(s=>s.last_success).filter(Boolean).sort().pop();
+  $('when').textContent=ok?`KP 마지막 자동 수집 ${dt(ok)}`:'';
+  $('srcs').innerHTML=ss.length?`<div class="scroll"><table class="stack"><thead><tr><th class="nw">공정서</th><th>출처</th><th>방식</th><th>마지막 수집 성공</th><th>상태</th></tr></thead><tbody>${ss.map(s=>{
+    const a=s.mode==='auto',st=!a?'자동 수집 준비 중':s.error?`<span class="bad">실패: ${esc(s.error)}</span>`:!s.last_attempt?'첫 수집 전':stale(s)?'<span class="bad">수집 중단 의심</span>':'정상';
+    return `<tr><td data-l="공정서"><span class="ph">${esc(s.ph)}</span></td><td data-l="출처"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></td><td data-l="방식">${a?'매일 자동':'손으로 정리'}</td><td data-l="마지막 성공" class="nw">${a?(dt(s.last_success)||'없음'):fmt(s.last_success)}</td><td data-l="상태"><span>${st}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">수집 상태를 읽지 못했습니다.</div>';
+}
+
+const svg=$('svg'),fig=$('fig');
+function draw(){
+  const W=fig.clientWidth;if(!W)return;
+  const t0=new Date(today.getFullYear(),today.getMonth()-11,1);const last=Math.max(+today,...N.filter(n=>n.eff).map(n=>+pd(n.eff)));const t1=new Date(last+45*864e5);
+  const inView=n=>pd(n.posted)>=t0||(n.eff&&pd(n.eff)>=t0);
+  const L=W<520?40:56,R=16,top=26;
+  const x=d=>L+Math.max(0,d-t0)/(t1-t0)*(W-L-R);
+  const hs=new Set(hits.map(h=>h.n.id)),hd=hitIds();
+  const marks=[];const seen={};
+  N.filter(inView).forEach(n=>{const key=n.grp||n.id;if(seen[key]){seen[key].ids.push(n.id);return}const m={n,ids:[n.id],lab:n.short||n.title};seen[key]=m;marks.push(m)});
+  marks.forEach(m=>{if(m.ids.length>1)m.lab+=` ${m.ids.length}건`});
+  const rowH=24;let y=top;const lanes=[];
+  PHS.forEach(p=>{
+    const ms=marks.filter(m=>m.n.ph===p).sort((a,b)=>pd(a.n.posted)-pd(b.n.posted));
+    const rows=[];
+    ms.forEach(m=>{const a=x(pd(m.n.posted)),b=m.n.eff?x(pd(m.n.eff)):a;const lw=m.lab.length*7.4+14;const lx=b+10;const end=lx+lw;const flip=end>W-R;m.a=a;m.b=b;m.flip=flip;const s=flip?Math.min(a,b-10-lw)-6:a-6,e=flip?b+6:end;let r=rows.findIndex(z=>z<s);if(r<0){r=rows.length;rows.push(0)}rows[r]=e;m.r=r});
+    const h=Math.max(1,rows.length)*rowH+14;lanes.push({p,y,h,ms});y+=h;
+  });
+  const H=y+28;fig.style.height=H+'px';
+  let o='';
+  lanes.forEach((ln,i)=>{o+=`<rect x="0" y="${ln.y}" width="${W}" height="${ln.h}" fill="${i%2?'transparent':'var(--panel)'}"/><text x="4" y="${ln.y+ln.h/2+5}" style="font-weight:800;font-family:'Red Hat Display'">${ln.p}</text>`});
+  const step=W<520?4:2;
+  for(let d=new Date(t0);d<=t1;d.setMonth(d.getMonth()+step)){const X=x(d);o+=`<line x1="${X}" x2="${X}" y1="${top}" y2="${y}" stroke="var(--line)"/><text x="${X}" y="${y+18}" text-anchor="middle" style="fill:var(--soft)">${d.getMonth()===0?d.getFullYear()+'.1':(d.getMonth()+1)+'월'}</text>`}
+  const tx=x(today);o+=`<line x1="${tx}" x2="${tx}" y1="${top-6}" y2="${y}" stroke="var(--acc)" stroke-width="2"/><text x="${tx}" y="${top-10}" text-anchor="middle" style="fill:var(--acc);font-weight:600">오늘</text>`;
+  lanes.forEach(ln=>ln.ms.forEach(m=>{
+    const cy=ln.y+10+m.r*rowH+rowH/2;const hit=m.ids.some(id=>hd.has(id)),chk=!hit&&m.ids.some(id=>hs.has(id));
+    const c=hit?'var(--acc)':chk?'var(--chk)':'var(--soft)';
+    if(m.n.eff)o+=`<line x1="${m.a}" x2="${m.b}" y1="${cy}" y2="${cy}" stroke="${c}" stroke-width="${hit?4:3}" ${m.n.est?'stroke-dasharray="5 4"':''}/><rect x="${m.b-5}" y="${cy-5}" width="10" height="10" fill="${c}" transform="rotate(45 ${m.b} ${cy})"/>`;
+    o+=`<circle cx="${m.a}" cy="${cy}" r="5" fill="var(--bg)" stroke="${c}" stroke-width="2.5"/>`;
+    const lx=m.flip?Math.min(m.a,m.b)-10:m.b+10;
+    o+=`<text x="${lx}" y="${cy+4.5}" text-anchor="${m.flip?'end':'start'}" style="${hit?'fill:var(--acc);font-weight:600':''}">${esc(m.lab)}</text>`;
+  }));
+  svg.innerHTML=o;
+}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+
+function all(){match();renderTop();renderState();renderRes();renderFilters();renderFeed();renderStatus();draw()}
+
+const truthy=v=>{const t=String(v??'').trim().toUpperCase();return t!==''&&!['X','N','NO','-','0','아니오','해당없음'].includes(t)};
+function parse(rows){
+  const hi=rows.findIndex(r=>r.some(c=>String(c).includes('영문')));
+  if(hi<0)throw new Error('영문명 열을 찾지 못했습니다. 템플릿 머리글을 지우지 마세요.');
+  const h=rows[hi].map(c=>String(c).replace(/\s/g,''));
+  const f=t=>h.findIndex(t);
+  const ci={code:f(c=>c.includes('코드')),ko:f(c=>c.includes('품목명')||c.includes('국문')),en:f(c=>c.includes('영문')&&!c.includes('이표기')),al:f(c=>c.includes('이표기'))};
+  const pc={};PHS.forEach(p=>pc[p]=h.findIndex(c=>c.toUpperCase()===p||c.toUpperCase().startsWith(p+'(')));
+  const out=[];
+  rows.slice(hi+1).forEach(r=>{
+    const g=i=>i>=0?String(r[i]??'').trim():'';
+    const it={code:g(ci.code),ko:g(ci.ko),en:g(ci.en),alias:g(ci.al),ph:{}};
+    if(!it.en&&!it.ko)return;if(it.code.startsWith('예시'))return;
+    PHS.forEach(p=>{if(pc[p]>=0&&truthy(r[pc[p]]))it.ph[p]=1});
+    out.push(it);
+  });
+  if(!out.length)throw new Error('읽을 품목이 없습니다. 4행부터 품목을 입력했는지 확인해 주세요.');
+  return out;
+}
+function load(file){
+  if(!file)return;
+  if(!window.XLSX){$('state').classList.add('err');$('state').textContent='엑셀 해석 도구를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';return}
+  const rd=new FileReader();
+  rd.onload=e=>{try{const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});const sh=wb.Sheets['품목목록']||wb.Sheets[wb.SheetNames[0]];items=parse(XLSX.utils.sheet_to_json(sh,{header:1,defval:''}));src='file';fname=file.name;mineOnly=true;all()}catch(err){$('state').classList.add('err');$('state').textContent=err.message||'파일을 읽지 못했습니다.'}};
+  rd.readAsArrayBuffer(file);
+}
+$('file').onchange=e=>load(e.target.files[0]);
+const dp=$('drop');
+['dragenter','dragover'].forEach(t=>dp.addEventListener(t,e=>{e.preventDefault();dp.classList.add('on')}));
+['dragleave','drop'].forEach(t=>dp.addEventListener(t,e=>{e.preventDefault();dp.classList.remove('on')}));
+dp.addEventListener('drop',e=>load(e.dataTransfer.files[0]));
+$('reset').onclick=()=>{items=SAMPLE;src='sample';mineOnly=false;$('file').value='';all()};
+const get=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw new Error(`${f} ${r.status}`);return r.json()};
+(async()=>{
+  const [n,s]=await Promise.allSettled([get('data/notices.json'),get('data/status.json')]);
+  if(s.status==='fulfilled')STATUS=s.value;
+  if(n.status==='fulfilled')N=n.value;
+  all();
+  if(n.status==='rejected'){const m='소식 데이터를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';$('lede').textContent=m;$('feed').innerHTML=$('res').innerHTML=`<div class="empty bad">${m}</div>`}
+})();
+}
+</script>
+</body>
+</html>
