@@ -95,25 +95,29 @@ def data(tmp_path, monkeypatch):
     src = {"id": "kp_final", "ph": "KP", "name": "고시", "url": "u", "mode": "auto", "last_attempt": None, "last_success": None, "error": None}
     for n, v in (("notices", []), ("seen", {}), ("status", {"sources": [src, {"id": "usp", "mode": "manual"}], "summary": {}})):
         (tmp_path / f"{n}.json").write_text(json.dumps(v), encoding="utf-8")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setattr(main, "SOURCES", {"kp_final": types.SimpleNamespace(
         fetch=lambda s: kp.fetch(s, get=fake_get), source_text=lambda e, n: kp.source_text(e, n, get=fake_get))})
     return tmp_path
 
 
 def fake_api(monkeypatch, replies):
+    """replies의 값이 정수면 그 상태 코드의 API 오류를 낸다."""
     calls = []
 
     def create(**kw):
         calls.append(kw)
-        block = types.SimpleNamespace(type="text", text=replies[min(len(calls), len(replies)) - 1])
-        return types.SimpleNamespace(model=kw["model"], stop_reason="end_turn", content=[types.SimpleNamespace(type="thinking"), block],
-                                     usage=types.SimpleNamespace(input_tokens=1, output_tokens=1))
-    monkeypatch.setattr(summarize.anthropic, "Anthropic", lambda **_: types.SimpleNamespace(messages=types.SimpleNamespace(create=create)))
+        reply = replies[min(len(calls), len(replies)) - 1]
+        if isinstance(reply, int):
+            e = summarize.APIError("오류", None, body=None)
+            e.status_code = reply
+            raise e
+        return types.SimpleNamespace(status="completed", output_text=reply, usage=None)
+    monkeypatch.setattr(summarize.genai, "Client", lambda: types.SimpleNamespace(interactions=types.SimpleNamespace(create=create)))
     return calls
 
 
-CFG = {"summary_model": "some-model", "summary_effort": "medium", "summary_max_tries": 3, "source_max_chars": 1000}
+CFG = {"summary_models": ["first", "second"], "summary_thinking": "medium", "summary_max_tries": 3, "source_max_chars": 1000}
 
 
 def read(data, name):
@@ -123,7 +127,7 @@ def read(data, name):
 def test_run_summarizes_once(data, monkeypatch):
     calls = fake_api(monkeypatch, [answer()])
     assert main.run(data, CFG) == 0 and main.run(data, CFG) == 0
-    assert len(calls) == 1 and calls[0]["model"] == "some-model"
+    assert len(calls) == 1 and calls[0]["model"] == "first"
     n = read(data, "notices")[0]
     assert n["eff"] == "2026-12-08" and n["items"] == [["", "가나다정", "정량법"]] and n["sum"]
     assert read(data, "status")["sources"][0]["error"] is None
@@ -134,14 +138,14 @@ def test_invalid_summary_keeps_title_and_link_and_stops_after_max_tries(data, mo
     for _ in range(5):
         assert main.run(data, CFG) == 0
     n = read(data, "notices")[0]
-    assert len(calls) == 3 and n["sum"] is None and n["title"].startswith("「가상제제") and n["url"]
+    assert len(calls) == 6 and n["sum"] is None and n["title"].startswith("「가상제제") and n["url"]
 
 
 def test_missing_key_is_reported_then_filled_in(data, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    monkeypatch.delenv("GEMINI_API_KEY")
     assert main.run(data, CFG) == 1
     assert read(data, "notices")[0]["sum"] is None and read(data, "status")["summary"]["error"]
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
     fake_api(monkeypatch, [answer()])
     assert main.run(data, CFG) == 0
     assert read(data, "notices")[0]["sum"] and read(data, "status")["summary"]["error"] is None
@@ -165,3 +169,15 @@ def test_bad_attachment_still_lists_the_notice(data, monkeypatch):
     main.SOURCES["kp_final"].source_text = lambda e, n: kp.source_text(e, n, get=lambda u: b"<html>error</html>")
     assert main.run(data, CFG) == 1
     assert read(data, "notices")[0]["sum"] is None and "첨부" in read(data, "status")["sources"][0]["error"]
+
+
+def test_second_model_is_used_when_the_first_is_over_quota(data, monkeypatch):
+    calls = fake_api(monkeypatch, [429, answer()])
+    assert main.run(data, CFG) == 0
+    assert [c["model"] for c in calls] == ["first", "second"] and read(data, "notices")[0]["sum"]
+
+
+def test_quota_on_every_model_is_reported_and_retried_later(data, monkeypatch):
+    fake_api(monkeypatch, [429])
+    assert main.run(data, CFG) == 1
+    assert "한도" in read(data, "status")["summary"]["error"] and read(data, "seen")["kp_data0008_1"]["tries"] == 0

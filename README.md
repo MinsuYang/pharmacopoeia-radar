@@ -33,10 +33,10 @@ python -m http.server -d _site
 ```bash
 pip install -r collector/requirements.txt pytest
 python -m pytest collector
-python -m collector.main   # ANTHROPIC_API_KEY 환경변수가 있어야 요약까지 됩니다
+python -m collector.main   # GEMINI_API_KEY 환경변수가 있어야 요약까지 됩니다
 ```
 
-요약 모델은 `collector/config.json`의 `summary_model`에서 바꿉니다.
+요약 모델은 `collector/config.json`의 `summary_models`에서 바꿉니다. 앞 모델이 한도에 걸리거나 검증에 실패하면 다음 모델을 씁니다.
 
 ## 사용한 라이브러리
 

@@ -65,7 +65,7 @@ def run(data=ROOT / "data", cfg=None):
     now = dt.datetime.now(kp.KST).isoformat(timespec="seconds")
     notices = {n["id"]: n for n in load(data / "notices.json")}
     seen, status = load(data / "seen.json"), load(data / "status.json")
-    api = {"error": None if os.environ.get("ANTHROPIC_API_KEY") else "API 키가 등록되지 않았습니다"}
+    api = {"error": None if os.environ.get("GEMINI_API_KEY") else "API 키가 등록되지 않았습니다"}
     failed = False
 
     for s in status["sources"]:
@@ -96,7 +96,7 @@ def run(data=ROOT / "data", cfg=None):
             s["error"] = reason(err)
             failed = True
 
-    status["summary"] = {"model": cfg["summary_model"], "pending": sum(v["state"] != "done" for v in seen.values()), "error": api["error"]}
+    status["summary"] = {"model": cfg["summary_models"][0], "pending": sum(v["state"] != "done" for v in seen.values()), "error": api["error"]}
     rows = sorted(notices.values(), key=lambda n: (n["posted"], n["id"]), reverse=True)
     out = "[\n" + ",\n".join("  " + json.dumps(n, ensure_ascii=False) for n in rows) + "\n]\n"
     (data / "notices.json").write_text(out, encoding="utf-8", newline="\n")
