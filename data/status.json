@@ -6,8 +6,8 @@
       "name": "식약처 제개정고시",
       "url": "https://www.mfds.go.kr/brd/m_207/list.do",
       "mode": "auto",
-      "last_attempt": "2026-12-11T00:09:01+09:00",
-      "last_success": "2026-12-11T00:09:01+09:00",
+      "last_attempt": "2026-12-11T19:55:09+09:00",
+      "last_success": "2026-12-11T19:55:09+09:00",
       "error": null
     },
     {
@@ -16,8 +16,8 @@
       "name": "식약처 입법/행정예고",
       "url": "https://www.mfds.go.kr/brd/m_209/list.do",
       "mode": "auto",
-      "last_attempt": "2026-12-11T00:09:01+09:00",
-      "last_success": "2026-12-11T00:09:01+09:00",
+      "last_attempt": "2026-12-11T19:55:09+09:00",
+      "last_success": "2026-12-11T19:55:09+09:00",
       "error": null
     },
     {
@@ -55,7 +55,7 @@
   ],
   "summary": {
     "model": "gemini-4-hydrogen",
-    "pending": 0,
-    "error": null
+    "pending": 3,
+    "error": "Gemini 서버 또는 접속 오류 (gemini-3.5-flash-lite)"
   }
 }
