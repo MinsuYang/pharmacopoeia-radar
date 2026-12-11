@@ -1,17 +1,17 @@
 {
   "kp_data0008_15211": {
     "hash": "658b1855bc08b546a016c2f3905e1dcdbd267b9da60a0e30a8e0779d5a19a3b2",
-    "state": "pending",
+    "state": "done",
     "tries": 0
   },
   "kp_data0008_15197": {
     "hash": "39096053f3c3f200059706d28c32d2e0d9925eb54c3755351c51a33b77aafd0d",
-    "state": "pending",
+    "state": "done",
     "tries": 0
   },
   "kp_data0009_44319": {
     "hash": "ceb880070bb10519241689f35b0eee1280838329348b1dab41d3817e9ca16170",
-    "state": "pending",
+    "state": "done",
     "tries": 0
   }
 }
