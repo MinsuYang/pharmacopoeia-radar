@@ -19,7 +19,7 @@ USP, EP, BP, KP, JP의 공개 개정 공지를 한국어로 요약해 모으고,
 | `collector/` | 파이썬 수집기 |
 | `collector/config.json` | 요약 모델 등 설정값 |
 
-KP는 매일 06:17(한국시간)쯤 GitHub Actions가 식약처 RSS에서 모읍니다. 나머지 공정서는 아직 손으로 정리한 내용입니다.
+KP는 하루 네 번 GitHub Actions가 식약처 RSS에서 모읍니다. 나머지 공정서는 아직 손으로 정리한 내용입니다.
 
 ## 내 컴퓨터에서 보기
 

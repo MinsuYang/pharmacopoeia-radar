@@ -1,6 +1,7 @@
 """Gemini API로 공지를 한국어로 요약하고, 원문에 없는 내용이 섞였는지 검사한다."""
 import json
 import re
+import threading
 import unicodedata
 
 from google import genai
@@ -43,7 +44,14 @@ class Invalid(Exception):
 
 
 class Unavailable(Exception):
-    """키, 한도, 접속 문제로 API 자체를 쓸 수 없다. 다음 실행 때 다시 시도한다."""
+    """키, 한도, 접속 문제로 API 자체를 쓸 수 없다. 다음 실행 때 다시 시도한다.
+
+    temporary: 서버 혼잡이나 무료 한도처럼 기다리면 풀리는 문제인지 여부.
+    """
+
+    def __init__(self, message, temporary=False):
+        super().__init__(message)
+        self.temporary = temporary
 
 
 def _flat(s):
@@ -103,23 +111,48 @@ def validate(raw, source, known_dates=()):
     return {"title": title, "sum": summary, "items": items, "gen": gen, "eff": eff}
 
 
+def _within(seconds, fn):
+    """fn을 정해진 시간 안에서만 기다린다.
+
+    SDK의 timeout은 서버가 조금씩이라도 응답하면 끝나지 않아, 혼잡할 때 실행 전체가 멈춘 적이 있다.
+    """
+    box = {}
+
+    def work():
+        try:
+            box["value"] = fn()
+        except BaseException as e:
+            box["error"] = e
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    t.join(seconds)
+    if "error" in box:
+        raise box["error"]
+    if "value" not in box:
+        raise TimeoutError
+    return box["value"]
+
+
 def _ask(client, model, prompt, cfg):
     """모델 하나에 요청해 응답 글자를 돌려준다."""
     try:
-        r = client.interactions.create(
+        r = _within(cfg["summary_timeout"], lambda: client.interactions.create(
             model=model,
             input=prompt,
             system_instruction=SYSTEM,
             generation_config={"thinking_level": cfg["summary_thinking"], "max_output_tokens": 32000},
             response_format={"type": "text", "mime_type": "application/json", "schema": SCHEMA},
             store=False,
-            timeout=150,
-        )
+            timeout=cfg["summary_timeout"],
+        ))
+    except TimeoutError:
+        print(f"  {model} {cfg['summary_timeout']}초 안에 응답 없음")
+        raise Unavailable(f"Gemini 서버 응답 지연 ({model})", temporary=True)
     except APIError as e:
         # 자세한 내용은 실행 기록에만 남기고, 화면에는 짧은 이유만 보인다
         print(f"  {model} 오류 {e.status_code}: {str(e.message)[:300]}")
         why = {400: "요청 또는 API 키 오류", 401: "API 키 오류", 403: "API 키 권한 오류", 404: "모델 이름 오류", 429: "무료 사용 한도 초과"}
-        raise Unavailable(f"{why.get(e.status_code, 'Gemini 서버 또는 접속 오류')} ({model})")
+        raise Unavailable(f"{why.get(e.status_code, 'Gemini 서버 또는 접속 오류')} ({model})", temporary=e.status_code in (None, 408, 429) or e.status_code >= 500)
     if r.usage:
         print(f"  {model} 입력 {r.usage.total_input_tokens} 출력 {r.usage.total_output_tokens} 토큰")
     if r.status != "completed":

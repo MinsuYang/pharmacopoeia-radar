@@ -25,7 +25,7 @@ def reason(e):
     return f"{type(e).__name__}: {e}"[:200]
 
 
-def build(entry, now, cfg, api):
+def build(entry, now, cfg, api, old=None):
     """공지 하나를 notices.json 형식으로 만든다. (공지, 처리 상태, 첨부 오류)를 돌려준다."""
     try:
         (text, partial), error = SOURCES[entry["source"]].source_text(entry, cfg["source_max_chars"]), None
@@ -40,6 +40,9 @@ def build(entry, now, cfg, api):
         "posted": entry["posted"], "eff": eff, "est": est, "url": entry["url"], "sum": None, "items": [], "gen": [],
         "src": "auto", "collected": now, "hash": entry["hash"],
     }
+    if old and old.get("hash") == entry["hash"] and old.get("sum"):
+        # 같은 원문을 다시 요약하는 동안에는 이전 요약을 보여 준다
+        n.update({k: old[k] for k in ("title", "sum", "items", "gen", "eff")})
     if entry["all"]:
         n["all"] = entry["all"]
     if partial:
@@ -49,7 +52,7 @@ def build(entry, now, cfg, api):
     try:
         s = ai.summarize(entry, text, cfg, known_dates=(eff, issued.isoformat()) if eff else (None, issued.isoformat()), down=api["down"])
     except ai.Unavailable as e:
-        api["error"] = str(e)
+        api.update(error=str(e), temporary=e.temporary)
         return n, "pending", None
     except ai.Invalid as e:
         print(f"::warning::{entry['id']} 요약 검증 실패: {e}")
@@ -65,7 +68,7 @@ def run(data=ROOT / "data", cfg=None):
     now = dt.datetime.now(kp.KST).isoformat(timespec="seconds")
     notices = {n["id"]: n for n in load(data / "notices.json")}
     seen, status = load(data / "seen.json"), load(data / "status.json")
-    api = {"error": None if os.environ.get("GEMINI_API_KEY") else "API 키가 등록되지 않았습니다", "down": {}}
+    api = {"error": None if os.environ.get("GEMINI_API_KEY") else "API 키가 등록되지 않았습니다", "down": {}, "temporary": False}
     failed = False
 
     for s in status["sources"]:
@@ -83,11 +86,13 @@ def run(data=ROOT / "data", cfg=None):
                 if same and (old["state"] == "done" or tries >= cfg["summary_max_tries"]):
                     continue
                 print(f"- {e['title']}")
-                notice, state, error = build({**e, "source": s["id"]}, now, cfg, api)
+                notice, state, error = build({**e, "source": s["id"]}, now, cfg, api, notices.get(e["id"]))
                 if error:
                     errors.append(error)
                 notices[e["id"]] = notice
                 seen[e["id"]] = {"hash": e["hash"], "state": state, "tries": tries + (state == "failed")}
+                if state == "pending":
+                    seen[e["id"]]["since"] = (old.get("since") if same else None) or now
             if errors:
                 raise RuntimeError("; ".join(errors))
             s.update(last_success=now, error=None)
@@ -96,7 +101,13 @@ def run(data=ROOT / "data", cfg=None):
             s["error"] = reason(err)
             failed = True
 
-    status["summary"] = {"model": cfg["summary_models"][0], "pending": sum(v["state"] != "done" for v in seen.values()), "error": api["error"]}
+    # 서버 혼잡은 다음 실행에서 풀리는 일이 많으므로, 하루 넘게 밀렸을 때만 실패로 알린다
+    waiting = [v["since"] for v in seen.values() if v.get("since")]
+    late = any(dt.datetime.fromisoformat(now) - dt.datetime.fromisoformat(w) > dt.timedelta(hours=24) for w in waiting)
+    if api["error"] and api["temporary"] and not late:
+        print(f"::warning::요약 {len(waiting)}건은 다음 실행으로 미룸: {api['error']}")
+        api["error"] = None
+    status["summary"] = {"model": cfg["summary_models"][0], "pending": len(waiting), "error": api["error"]}
     rows = sorted(notices.values(), key=lambda n: (n["posted"], n["id"]), reverse=True)
     out = "[\n" + ",\n".join("  " + json.dumps(n, ensure_ascii=False) for n in rows) + "\n]\n"
     (data / "notices.json").write_text(out, encoding="utf-8", newline="\n")

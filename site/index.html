@@ -293,7 +293,7 @@ function renderFeed(){
     const gen=n.gen?.length?`<details><summary>일반시험법, 총칙 변경 ${n.gen.length}건</summary><ul style="margin:6px 0 0;padding-left:18px">${n.gen.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:'';
     const allNote=n.all&&hs.some(h=>h.t==='all')?`<p class="note" style="margin:0"><span class="tag t-all">전체 점검</span> ${esc(n.all)} (${hs.filter(h=>h.t==='all').length}개 품목)</p>`:'';
     const eff=n.eff?`<span>시행 <b class="${n.est?'est':''}" style="color:var(--ink)">${fmt(n.eff)}</b>${pd(n.eff)>today?` D-${dday(n.eff)}`:' 시행 중'}</span>`:'';
-    return `<article class="card ${hit?'hit':''}"><div class="meta"><span class="ph">${n.ph}</span><span class="tag">${esc(n.kind)}</span><span>${esc(n.postedNote||fmt(n.posted))}</span>${eff}</div><h3>${esc(n.title)}</h3>${n.sum?`<p>${esc(n.sum)}</p><p class="ai">AI 요약이며 판단은 원문 기준${n.partial?'. 첨부 일부는 분량이 많아 요약에 넣지 못했습니다':''}</p>`:'<p class="ai">아직 요약이 없습니다. 원문에서 내용을 확인해 주세요.</p>'}${its}${gen}${allNote}<a class="src" href="${esc(n.url)}" target="_blank" rel="noopener">원문 보기</a></article>`;
+    return `<article class="card ${hit?'hit':''}"><div class="meta"><span class="ph">${n.ph}</span><span class="tag">${esc(n.kind)}</span><span>${esc(n.postedNote||fmt(n.posted))}</span>${eff}</div><h3>${esc(n.title)}</h3>${n.sum?`<p>${esc(n.sum)}</p><p class="ai">AI 요약이며 판단은 원문 기준${n.partial?'. 첨부 일부는 분량이 많아 요약에 넣지 못했습니다':''}</p>`:'<p class="ai">요약을 준비하고 있습니다. 그동안은 원문에서 확인해 주세요.</p>'}${its}${gen}${allNote}<a class="src" href="${esc(n.url)}" target="_blank" rel="noopener">원문 보기</a></article>`;
   }).join(''):'<div class="empty">조건에 맞는 소식이 없습니다.</div>';
 }
 

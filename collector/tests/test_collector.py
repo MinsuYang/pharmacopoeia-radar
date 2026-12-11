@@ -1,5 +1,6 @@
 import io
 import json
+import time
 import types
 import zipfile
 
@@ -119,7 +120,7 @@ def fake_api(monkeypatch, replies):
     return calls
 
 
-CFG = {"summary_models": ["first", "second"], "summary_thinking": "medium", "summary_max_tries": 3, "source_max_chars": 1000}
+CFG = {"summary_models": ["first", "second"], "summary_thinking": "medium", "summary_timeout": 0.5, "summary_max_tries": 3, "source_max_chars": 1000}
 
 
 def read(data, name):
@@ -179,7 +180,38 @@ def test_second_model_is_used_when_the_first_is_over_quota(data, monkeypatch):
     assert [c["model"] for c in calls] == ["first", "second"] and read(data, "notices")[0]["sum"]
 
 
-def test_quota_on_every_model_is_reported_and_retried_later(data, monkeypatch):
+def test_busy_server_waits_quietly_then_reports_after_a_day(data, monkeypatch):
     fake_api(monkeypatch, [429])
+    assert main.run(data, CFG) == 0
+    assert read(data, "status")["summary"] == {"model": "first", "pending": 1, "error": None}
+    seen = read(data, "seen")
+    assert seen["kp_data0008_1"]["tries"] == 0
+    seen["kp_data0008_1"]["since"] = "2020-01-01T00:00:00+09:00"
+    (data / "seen.json").write_text(json.dumps(seen), encoding="utf-8")
     assert main.run(data, CFG) == 1
-    assert "한도" in read(data, "status")["summary"]["error"] and read(data, "seen")["kp_data0008_1"]["tries"] == 0
+    assert "한도" in read(data, "status")["summary"]["error"]
+    fake_api(monkeypatch, [answer()])
+    assert main.run(data, CFG) == 0 and read(data, "status")["summary"]["pending"] == 0
+
+
+def test_wrong_key_is_reported_at_once(data, monkeypatch):
+    fake_api(monkeypatch, [403])
+    assert main.run(data, CFG) == 1
+
+
+def test_hanging_server_does_not_block_the_run(data, monkeypatch):
+    fake_api(monkeypatch, [answer()])
+    monkeypatch.setattr(summarize, "genai", types.SimpleNamespace(Client=lambda **_: types.SimpleNamespace(
+        interactions=types.SimpleNamespace(create=lambda **_: time.sleep(30)))))
+    start = time.monotonic()
+    assert main.run(data, CFG) == 0 and time.monotonic() - start < 10
+
+
+def test_old_summary_stays_while_the_same_notice_is_redone(data, monkeypatch):
+    fake_api(monkeypatch, [answer()])
+    main.run(data, CFG)
+    (data / "seen.json").write_text("{}", encoding="utf-8")
+    fake_api(monkeypatch, [503])
+    main.run(data, CFG)
+    n = read(data, "notices")[0]
+    assert n["sum"] and n["items"] and read(data, "seen")["kp_data0008_1"]["state"] == "pending"
